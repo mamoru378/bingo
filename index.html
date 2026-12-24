@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#9E1023">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ビンゴ抽選">
+<title>ビンゴ抽選</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section class="top" aria-label="タイマー">
+    <div class="clock">
+      <div id="time" class="time">15:00</div>
+      <div id="pace" class="pace"></div>
+    </div>
+    <div class="tbtns">
+      <button id="timerToggle" type="button">開始</button>
+      <button id="timerReset" type="button" hidden>リセット</button>
+    </div>
+    <button id="menuBtn" class="menubtn" type="button">メニュー</button>
+  </section>
+
+  <section id="stage" class="stage" aria-live="polite" aria-label="今出た数字"></section>
+  <section id="hist" class="hist" aria-label="直前3回分"></section>
+  <section id="table" class="table" aria-label="1から75の一覧表"></section>
+
+  <section class="opts">
+    <div class="seg" id="seg" role="group" aria-label="1回に出す個数">
+      <button type="button" data-n="1">1個</button>
+      <button type="button" data-n="2">2個</button>
+      <button type="button" data-n="3">3個</button>
+    </div>
+    <dl class="stats">
+      <div><dt>抽選</dt><dd><b id="sRounds">0</b>回</dd></div>
+      <div><dt>出た</dt><dd><b id="sOut">0</b>個</dd></div>
+      <div><dt>残り</dt><dd><b id="sRest">75</b>個</dd></div>
+    </dl>
+  </section>
+
+  <button id="draw" class="draw" type="button" disabled>抽選</button>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<dialog id="menu" class="full" aria-label="メニュー">
+  <div class="sheet">
+    <h2>メニュー</h2>
+    <div class="scroll">
+      <div class="card counter">
+        <span class="ctitle">ビンゴした人数</span>
+        <button id="bMinus" type="button" aria-label="1人減らす">−1</button>
+        <output id="bCount">0/35人</output>
+        <button id="bPlus" type="button" aria-label="1人増やす">+1</button>
+      </div>
+      <button id="openCheck" class="item main" type="button">当選確認</button>
+      <button id="openLog" class="item" type="button">出た順番を見る</button>
+      <button id="undo" class="item" type="button">1つ戻す</button>
+      <button id="sound" class="item" type="button" aria-pressed="false">効果音<span id="soundState">オフ</span></button>
+      <div class="card info">
+        <p><span>画面の自動消灯</span><b id="wakeState">確認中</b></p>
+        <p><span>オフラインの準備</span><b id="offState">確認中</b></p>
+        <button id="openWake" class="link" type="button">画面が消えてしまうときは</button>
+      </div>
+      <button id="newGame" class="item danger" type="button">新しいゲーム</button>
+    </div>
+    <button class="close" type="button" data-close>とじる</button>
+  </div>
+</dialog>
+
+<dialog id="check" class="full" aria-label="当選確認">
+  <div class="sheet">
+    <div class="chead"><h2>当選確認</h2><button id="checkClear" type="button">選び直す</button></div>
+    <div id="checkResult" class="cresult" role="status"></div>
+    <div id="checkGrid" class="cgrid"></div>
+    <button class="close" type="button" data-close>とじる</button>
+  </div>
+</dialog>
+
+<dialog id="log" class="full" aria-label="出た順番">
+  <div class="sheet">
+    <h2>出た順番</h2>
+    <ol id="logList" class="scroll loglist"></ol>
+    <button class="close" type="button" data-close>とじる</button>
+  </div>
+</dialog>
+
+<dialog id="ask" class="ask" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <div id="askBtns" class="abtns">
+    <button id="askNo" type="button">やめる</button>
+    <button id="askYes" type="button"></button>
+  </div>
+</dialog>
+
+<dialog id="wake" class="ask" aria-labelledby="wakeTitle">
+  <h2 id="wakeTitle">画面が消えないようにする設定</h2>
+  <p>この端末では、画面の自動消灯を止められないことがあります。ゲームの前に次の設定をしてください。</p>
+  <p><b>iPhone・iPad</b><br>「設定」→「画面表示と明るさ」→「自動ロック」→「なし」<br>「なし」を選べないときは、低電力モードをオフにしてください。</p>
+  <p><b>Android</b><br>「設定」→「ディスプレイ」→「画面の自動消灯(画面消灯)」→ いちばん長い時間</p>
+  <p>終わったら元の設定に戻してください。</p>
+  <div class="abtns"><button type="button" data-close>わかりました</button></div>
+</dialog>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
