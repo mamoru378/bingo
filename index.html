@@ -9,8 +9,8 @@
 <meta name="theme-color" content="#9E1023">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ビンゴ抽選">
-<title>ビンゴ抽選</title>
+<meta name="apple-mobile-web-app-title" content="ビンゴ">
+<title>ビンゴ</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -25,8 +25,9 @@
     </div>
     <div class="tbtns">
       <button id="timerToggle" type="button">開始</button>
-      <button id="timerReset" type="button" hidden>リセット</button>
+      <button id="timerReset" type="button" hidden>時間を<br>戻す</button>
     </div>
+    <button id="reset" class="resetbtn" type="button" disabled>リセット</button>
     <button id="menuBtn" class="menubtn" type="button">メニュー</button>
   </section>
 
@@ -48,6 +49,7 @@
   </section>
 
   <button id="draw" class="draw" type="button" disabled>抽選</button>
+  <small id="version" class="version"></small>
 </main>
 
 <div id="toast" class="toast" role="status" hidden></div>
@@ -71,7 +73,6 @@
         <p><span>オフラインの準備</span><b id="offState">確認中</b></p>
         <button id="openWake" class="link" type="button">画面が消えてしまうときは</button>
       </div>
-      <button id="newGame" class="item danger" type="button">新しいゲーム</button>
     </div>
     <button class="close" type="button" data-close>とじる</button>
   </div>
@@ -98,7 +99,7 @@
   <h2 id="askTitle"></h2>
   <p id="askText"></p>
   <div id="askBtns" class="abtns">
-    <button id="askNo" type="button">やめる</button>
+    <button id="askNo" type="button"></button>
     <button id="askYes" type="button"></button>
   </div>
 </dialog>

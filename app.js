@@ -1,6 +1,7 @@
 'use strict';
 (function () {
   var L = window.BingoLogic;
+  var VERSION = '2';          // sw.js の VERSION と同じ数字にする
   var PEOPLE = 35;            // 参加者数
   var TIMER_MS = 15 * 60000;  // タイマーの長さ
   var LOCK_MS = 1000;         // 抽選ボタンを無効にする時間
@@ -10,7 +11,7 @@
   /* ========== 状態 ========== */
   function freshTimer() { return { running: false, endAt: 0, left: TIMER_MS }; }
   function freshState() {
-    return { rev: 0, draws: [], perDraw: 2, bingo: 0, sound: false, timer: freshTimer() };
+    return { rev: 0, draws: [], perDraw: 2, bingo: 0, sound: false, timer: freshTimer(), before: null };
   }
   var state = freshState();
 
@@ -24,6 +25,10 @@
     f.sound = s.sound === true;
     if (Number.isFinite(t.left)) f.timer.left = Math.min(TIMER_MS, Math.max(0, t.left));
     if (t.running === true && Number.isFinite(t.endAt)) { f.timer.running = true; f.timer.endAt = t.endAt; }
+    if (s.before && !f.draws.length) { // リセットを取り消すための控え
+      var b = clean({ draws: s.before.draws, bingo: s.before.bingo, timer: s.before.timer });
+      if (b) f.before = { draws: b.draws, bingo: b.bingo, timer: b.timer };
+    }
     return f;
   }
 
@@ -61,12 +66,15 @@
     var warn = function () {
       if (!localOk) toast('記録を保存できません。プライベートブラウズでないか、空き容量を確認してください。', 8000);
     };
+    writeDb(warn);
+  }
+  function writeDb(onFail) {
     try {
       if (!db) throw 0;
       var tx = db.transaction('s', 'readwrite', { durability: 'strict' });
       tx.objectStore('s').put(JSON.parse(JSON.stringify(state)), 'state');
-      tx.onabort = warn;
-    } catch (e) { warn(); }
+      tx.onabort = onFail;
+    } catch (e) { onFail(); }
   }
   function adopt(s) { // 別の画面や保存先に、より新しい記録があれば取り込む
     if (s && s.rev > state.rev) { state = s; renderAll(true); return true; }
@@ -87,6 +95,7 @@
     var got = L.pick(state.draws, state.perDraw);
     if (!got.length) { renderDraw(); return; }
     state.draws.push(got);
+    state.before = null; // 次の抽選をしたら、リセットは取り消せなくなる
     save(); // 表示より先に保存する
     lock(LOCK_MS);
     renderGame(false);
@@ -131,6 +140,12 @@
     } else {
       var w = el('div', 'welcome');
       w.append('「抽選」を押すと', el('br'), '数字が出ます');
+      if (state.before) {
+        var back = el('button', 'restore', 'リセットを取り消す');
+        back.type = 'button';
+        back.onclick = undoReset;
+        w.append(el('br'), back);
+      }
       stage.append(w);
     }
 
@@ -158,6 +173,7 @@
     b.disabled = !ready || rest === 0 || performance.now() < lockedUntil;
     b.classList.toggle('done', rest === 0);
     b.textContent = rest === 0 ? '75個すべて出ました' : '抽選';
+    $('reset').disabled = !ready;
     $('seg').querySelectorAll('button').forEach(function (x) {
       x.setAttribute('aria-pressed', String(+x.dataset.n === state.perDraw));
     });
@@ -169,7 +185,7 @@
     var stage = $('stage'), k = stage.querySelectorAll('.tile').length;
     var c = cells[1].getBoundingClientRect();
     if (c.width) $('table').style.setProperty('--cell', Math.min(c.width / 1.42, c.height * 0.8).toFixed(1) + 'px');
-    if (!k) return;
+    if (!k) { stage.style.gridTemplateColumns = stage.style.gridTemplateRows = ''; return; }
     var fam = getComputedStyle(document.documentElement).fontFamily;
     ctx.font = '800 100px ' + fam;
     var chipRatio = ctx.measureText('G-00').width / 100;
@@ -296,14 +312,14 @@
     $('logList').scrollTop = $('logList').scrollHeight;
   };
 
-  /* 確認画面。step2 のときはボタンの並びを変え、少しの間押せなくする */
-  function ask(title, text, yes, step2, onYes) {
+  /* 確認画面。二度押しで進まないよう、少しの間「はい」側を押せなくする */
+  function ask(title, text, yes, no, onYes) {
     $('askTitle').textContent = title;
     $('askText').textContent = text;
     $('askYes').textContent = yes;
-    $('askBtns').classList.toggle('swap', !!step2);
+    $('askNo').textContent = no;
     $('askYes').disabled = true;
-    setTimeout(function () { $('askYes').disabled = false; }, step2 ? 1000 : 400);
+    setTimeout(function () { $('askYes').disabled = false; }, 400);
     $('askNo').onclick = function () { $('ask').close(); };
     $('askYes').onclick = function () { $('ask').close(); onYes(); };
     $('ask').showModal();
@@ -312,22 +328,37 @@
   $('undo').onclick = function () {
     var i = state.draws.length, last = state.draws[i - 1];
     if (!last) return;
-    ask('1つ戻しますか？', i + '回目の ' + last.map(L.label).join('、') + ' を取り消します。', '取り消す', false, function () {
+    ask('1つ戻しますか？', i + '回目の ' + last.map(L.label).join('、') + ' を取り消します。', '取り消す', 'やめる', function () {
       state.draws.pop();
       save(); renderAll(true);
       $('menu').close();
       toast(i + '回目を取り消しました');
     });
   };
-  $('newGame').onclick = function () {
-    ask('新しいゲームにしますか？', '確認 1/2\n今の記録(' + state.draws.length + '回分)が消えます。', '次へ進む', false, function () {
-      ask('本当に消してもよいですか？', '確認 2/2\n出た数字・ビンゴの人数・タイマーが最初に戻ります。元には戻せません。', '記録を消して始める', true, function () {
-        state.draws = []; state.bingo = 0; state.timer = freshTimer();
-        save(); renderAll(true);
-        $('menu').close();
-        toast('新しいゲームを始めました');
-      });
-    });
+
+  /* ========== リセット ========== */
+  function resetAll() {
+    var t = state.timer, used = state.draws.length || state.bingo || t.running || t.left < TIMER_MS;
+    // 続けて2回リセットしても、最初に消した記録の控えを残す
+    if (used && !(state.before && !state.draws.length)) {
+      state.before = { draws: state.draws, bingo: state.bingo, timer: { running: t.running, endAt: t.endAt, left: leftMs() } };
+    }
+    state.draws = []; state.bingo = 0; state.timer = freshTimer();
+    picked = []; renderCheck();
+    state.rev += 1000; // 端末に残る古い記録が、後から読み込まれて復活するのを防ぐ
+    save(); renderAll(true);
+    toast('最初の状態に戻しました');
+  }
+  function undoReset() {
+    var b = state.before;
+    if (!b || state.draws.length) return;
+    state.draws = b.draws; state.bingo = b.bingo; state.before = null;
+    state.timer = { running: b.timer.running, endAt: Date.now() + b.timer.left, left: b.timer.left };
+    save(); renderAll(true);
+    toast('リセットを取り消しました');
+  }
+  $('reset').onclick = function () {
+    ask('最初からやり直しますか？', '出た数字、ビンゴの人数、タイマーが最初に戻ります。\n次の抽選をするまでは取り消せます。', 'リセットする', 'キャンセル', resetAll);
   };
 
   /* ========== 当選確認 ========== */
@@ -417,10 +448,14 @@
   }
 
   /* ========== 起動 ========== */
+  $('version').textContent = 'Ver.' + VERSION;
   state = readLocal() || state;
   renderAll(true);
   var timeout = new Promise(function (ok) { setTimeout(ok, 1500); });
-  var fromDb = openDb().then(readDb).then(adopt);
+  var fromDb = openDb().then(readDb).then(function (s) {
+    // 操作の直後に閉じると、こちらだけ書き込みが間に合わないことがある。古ければ今の記録にそろえる
+    if (!adopt(s) && (!s || s.rev < state.rev)) writeDb(function () {});
+  });
   Promise.race([fromDb, timeout]).then(function () {
     ready = true;
     renderAll(true);
